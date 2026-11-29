@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- New `sanitize_metadata` node toggle (default on) redacts secret-like values (API keys, tokens, passwords, bearer credentials, absolute paths) from the embedded workflow JSON before it is written. Redaction is bounded and never fails a save: if a safety limit is exceeded the raw workflow is embedded instead. See `docs/SECURITY_REDACTION_AND_PATH_SAFETY.md`.
+- Always-on output filename sanitization: absolute paths, drive letters, UNC roots, directory traversal (`..`), reserved Windows device names, and invalid filename characters are neutralized before writing; each path component is clamped to 120 chars and the full template to 512.
+- Civitai AutoV1/AutoV2/AutoV3 + full SHA-256 hashing for models, VAEs, LoRAs, and UNets. AutoV1 (fixed 64 KiB window at 1 MiB) and AutoV3 (safetensors payload digest) are cached in a central JSON cache (`hash-cache.json` under ComfyUI's user directory); AutoV2/SHA-256 keep using the existing `.sha256` sidecars. The structured `Hash detail` section now includes all four hashes when available.
+- New `model_selection_method` ("Auto" / "By node ID") and `model_selection_node_id` inputs: the save node selects the primary base-model loader by walking upstream from the sampler's model input (nearest loader wins, tie-broken deterministically), and emits additional `Model N` / `Model N hash` fields for other base models.
+- Sampler selection method `Nearest` renamed to `Auto (Nearest)` (the legacy value is still accepted as an alias); nearest/farthest sampler selection now warns on ties and picks deterministically.
+
+### Changed
+- Documented runtime floor raised from Python 3.9 to 3.10 (the codebase already uses PEP 604 `X | Y` runtime unions; CI targets 3.10–3.13).
+- Faster first save with a new model: a `.safetensors` file with no `.sha256` sidecar is now read once (not twice) to produce the sidecar plus AutoV1/AutoV3, and the full-file and payload digests run in parallel. Hash values are unchanged.
+
+### Fixed
+- Positive and negative prompts are now captured from core `TextEncodeQwenImage21` (Text Encode Qwen Image 2.1), which takes both prompts on a single node.
+
+## [1.4.4] - 2026-09-03
+### Highlights
+Patch release fixing a metadata capture crash (`TypeError: unhashable type: 'dict'`) when a list-of-dicts
+widget value (such as a LoRA stack) appears upstream of the save node.
+
+### Fixed
+- `Trace.trace` now uses the shared `_is_link_input` predicate instead of assuming every list-valued input
+	is a graph link, preventing a `TypeError: unhashable type: 'dict'` crash on list-of-dicts widget values
+	(e.g. LoRA stacks). This also fixes a latent `IndexError` on empty-list inputs and aligns `trace.py`
+	with `validators.py`. (#145)
+- `_get_node_id_list` in `validators.py` guards its initial sampler conditioning link with `_is_link_input`,
+	so non-link values are skipped instead of indexed blindly. (#145)
+
 ## [1.4.3] - 2026-07-21
 ### Highlights
 Patch release with LoRA Manager hash and path-resolution fixes, extra-metadata robustness improvements,
@@ -332,7 +359,8 @@ Note: 1.0.0 was the first public registry release; this minor release formalizes
 
 ---
 
-[Unreleased]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.4...HEAD
+[1.4.4]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/xxmjskxx/ComfyUI_SaveImageWithMetaDataUniversal/compare/v1.4.0...v1.4.1
